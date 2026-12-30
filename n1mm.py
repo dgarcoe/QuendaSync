@@ -24,6 +24,7 @@ class Contact:
     tx_hz: int
     sent: str
     received: str
+    origin: str = "N1MM+"
 
     def summary(self):
         radio = f"{self.tx_hz / 1000:.2f} kHz" if self.tx_hz else ""
