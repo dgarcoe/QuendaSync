@@ -73,7 +73,7 @@ class Receiver:
     def close(self):
         self.sock.close()
 
-    def read(self):
+    def read(self, receive=None):
         changed = False
         for _ in range(64):
             try:
@@ -83,6 +83,8 @@ class Receiver:
             contact = parse(packet)
             if contact is None or self.recent.get(contact.key) == contact:
                 continue
+            if receive:
+                receive(contact)
             self.recent[contact.key] = contact
             self.recent.move_to_end(contact.key, last=False)
             if len(self.recent) > 50:
