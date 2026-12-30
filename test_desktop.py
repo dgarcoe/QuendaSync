@@ -29,6 +29,24 @@ class DesktopTests(unittest.TestCase):
         self.keys.delete_password.assert_called_once()
         self.login.assert_not_called()
 
+    def test_reservations(self):
+        data = {"username": "EA1RFI", "reservations": []}
+        self.assertIn("Sin reservas activas", auth.describe(data))
+        data["reservations"] = [
+            dict(callsign="EG1TEST", band="20m", mode="CW"),
+            dict(callsign="EG2TEST", band="40m", mode="SSB"),
+        ]
+        self.assertEqual(auth.describe(data).splitlines()[1:],
+                         ["EG1TEST  ·  20m  ·  CW", "EG2TEST  ·  40m  ·  SSB"])
+
+    def test_poll_reuses_access(self):
+        with patch.object(auth, "_access", "valid"), patch.object(
+            auth, "_deadline", float("inf")
+        ), patch.object(auth, "station", return_value={"username": "EA1RFI", "reservations": []}):
+            self.assertIn("Sin reservas activas", auth.connect(poll=True))
+        self.post.assert_not_called()
+        self.keys.get_password.assert_not_called()
+
     def test_cancel(self):
         self.login.return_value = None
         cancel = Event()
@@ -44,6 +62,7 @@ class DesktopTests(unittest.TestCase):
         desktop.run_action("logout", Event(), results)
         self.keys.delete_password.assert_not_called()
         ui = desktop.Desktop.__new__(desktop.Desktop)
+        ui.root = Mock()
         ui.results, ui.closing, ui.action = results, False, "logout"
         ui.status, ui.detail, ui.button = Mock(), Mock(), Mock()
         ui.operator = "Conectado como EA1RFI"
