@@ -103,3 +103,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 ## 🤝 Contributing
 
 Issues and pull requests are welcome. Run `python -m unittest discover -v` before submitting changes. Use a test callsign and a staging server when testing uploads.
+
+## QuendAward activity table
+
+With an active reservation, the desktop client reports its presence every 20 seconds to the QuendAward Plus integration server. The indicator expires after 55 seconds without a report. A dot marks the connection to QuendaSync. It does not indicate that the radio is transmitting.
+
+To show the N1MM transmit frequency to users who can see the activity table, enable **Compartir frecuencia TX de N1MM en QuendAward**. Sharing starts off each time you open the app. A reading must be at most 30 seconds old and match exactly one active reservation by band and mode. Changes are sent at most once every three seconds. Clearing the checkbox stops frequency sharing and retains the presence indicator. The desktop client does not send spots to the DX Cluster.
+
+Server administrators should deploy the integration branch with migration 0040 before testing. Older servers can still accept contacts but cannot acknowledge presence.
