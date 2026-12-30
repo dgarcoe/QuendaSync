@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 
 import quendasync as auth
+from n1mm import Receiver
 
 
 def run_action(action, cancel, results):
@@ -27,6 +28,63 @@ def run_action(action, cancel, results):
         results.put((result, None))
 
 
+class Monitor:
+    def __init__(self, panel):
+        self.receiver = self.timer = None
+        bar = ttk.Frame(panel)
+        bar.pack(fill="x", pady=(16, 6))
+        ttk.Label(bar, text="N1MM+  ·  UDP local").pack(side="left")
+        self.port = ttk.Entry(bar, width=7)
+        self.port.insert(0, "12060")
+        self.port.pack(side="left", padx=8)
+        self.toggle = ttk.Button(bar, text="Escuchar", command=self.start)
+        self.toggle.pack(side="right")
+        self.output = ttk.Label(panel, width=48, wraplength=350, justify="left")
+        self.output.pack(anchor="w")
+        self.start()
+
+    def start(self):
+        try:
+            port = int(self.port.get())
+            if not 1 <= port <= 65535:
+                raise ValueError
+            self.receiver = Receiver(port)
+        except ValueError:
+            self.output.configure(text="Elige un puerto del 1 al 65535.")
+            return
+        except OSError:
+            self.output.configure(text="Puerto no disponible. Elige otro en ambos programas.")
+            return
+        self.port.configure(state="disabled")
+        self.toggle.configure(text="Detener", command=self.stop)
+        self.output.configure(text="Esperando contactos · Solo recepción local")
+        self.tick()
+
+    def tick(self):
+        self.timer = None
+        try:
+            if self.receiver.read():
+                rows = list(self.receiver.recent.values())[:3]
+                self.output.configure(text="Solo recepción local\n\n" +
+                                      "\n\n".join(row.summary() for row in rows))
+        except OSError:
+            self.stop()
+            self.output.configure(text="Error UDP. Vuelve a iniciar la escucha.")
+            return
+        self.timer = self.output.after(150, self.tick)
+
+    def stop(self):
+        if self.timer is not None:
+            self.output.after_cancel(self.timer)
+            self.timer = None
+        if self.receiver:
+            self.receiver.close()
+            self.receiver = None
+        self.port.configure(state="normal")
+        self.toggle.configure(text="Escuchar", command=self.start)
+        self.output.configure(text="Escucha detenida")
+
+
 class Desktop:
     def __init__(self, root):
         self.root = root
@@ -46,11 +104,13 @@ class Desktop:
         self.detail.pack(anchor="w", pady=(0, 20))
         self.button = ttk.Button(panel)
         self.button.pack(fill="x", ipady=5)
+        self.monitor = Monitor(panel)
         root.bind("<Return>", lambda event: self.button.invoke())
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.start("restore")
 
     def close(self):
+        self.monitor.stop()
         if self.busy:
             self.cancel.set()
             self.button.configure(state="disabled", text="Cerrando…")
