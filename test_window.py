@@ -29,11 +29,11 @@ class WindowTests(unittest.TestCase):
         key, = m.table.get_children()
         m.table.selection_set(key)
         root.update()
-        self.assertEqual(m.table.item(key, "values")[-1], "Revisar")
+        self.assertEqual(m.table.item(key, "values")[-2:], ("Revisar", "Sin reserva activa"))
         self.assertEqual(str(m.retry_btn["state"]), "disabled")
         with patch.object(desktop.messagebox, "askyesno", return_value=True):
             m.resolve_btn.invoke()
-        self.assertEqual(m.table.item(key, "values")[-1], "Resuelto")
+        self.assertEqual(m.table.item(key, "values")[-2], "Resuelto")
         m.profile = None
         m.process()
         self.assertFalse(m.table.get_children())
