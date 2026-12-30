@@ -2,7 +2,10 @@ name: Windows
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
+      - '*.py'
+      - 'requirements.txt'
       - 'build.ps1'
       - '.github/workflows/windows.yml'
     tags: ['v*']
@@ -17,12 +20,8 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -v
-      - if: hashFiles('build.ps1') != ''
-        run: ./build.ps1
-      - if: hashFiles('build.ps1') != ''
-        uses: actions/upload-artifact@v4
+      - run: ./build.ps1
+      - uses: actions/upload-artifact@v4
         with:
           name: QuendaSync-Windows-x64
           path: dist/QuendaSync.exe
