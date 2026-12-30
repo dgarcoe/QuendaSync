@@ -111,3 +111,9 @@ With an active reservation, the desktop client reports its presence every 20 sec
 To show the N1MM transmit frequency to users who can see the activity table, enable **Compartir frecuencia TX de N1MM en QuendAward**. Sharing starts off each time you open the app. A reading must be at most 30 seconds old and match exactly one active reservation by band and mode. Changes are sent at most once every three seconds. Clearing the checkbox stops frequency sharing and retains the presence indicator. The desktop client does not send spots to the DX Cluster.
 
 Server administrators should deploy the integration branch with migration 0040 before testing. Older servers can still accept contacts but cannot acknowledge presence.
+
+## Linked devices and contact sources
+
+In QuendAward Plus, open **Configuración → QuendaSync** to name a device, check its last communication and latest uploaded QSO, or revoke its authorization. Match the device number in the desktop window to the number on the website. A new authorization gets a new number. Refreshing a session keeps the same number.
+
+The logbook records N1MM+, WSJT-X or JTDX for new contacts when the source is identifiable. Custom digital instance IDs may appear as QuendaSync. If a manager disables synchronization for an event, its reservations disappear from the desktop client's list. Check the original log before recovering missing contacts.
