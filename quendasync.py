@@ -40,7 +40,7 @@ class Callback(BaseHTTPRequestHandler):
 
 
 def login(cancel=None):
-    session = OAuth2Session(CLIENT, redirect_uri=CALLBACK, scope=["profile"], pkce="S256")
+    session = OAuth2Session(CLIENT, redirect_uri=CALLBACK, scope=["profile", "reservations"], pkce="S256")
     url, state = session.authorization_url(BASE + "authorize/", state=secrets.token_urlsafe(32))
     with HTTPServer(("127.0.0.1", 48921), Callback) as server:
         server.state, server.result, server.timeout = state, None, 1
@@ -60,7 +60,41 @@ def login(cancel=None):
                                timeout=15)
 
 
-def connect(logout=False, *, silent=False, cancel=None):
+class AuthorizationRequired(RuntimeError):
+    pass
+
+
+_access = None
+_deadline = 0
+
+
+def station(access):
+    response = requests.get(BASE + "station/", headers={
+        "Authorization": "Bearer " + access
+    }, timeout=12, allow_redirects=False)
+    if response.status_code in (401, 403):
+        return None
+    if response.status_code != 200:
+        raise RuntimeError("No se pudieron consultar las reservas.")
+    return response.json()
+
+
+def describe(data):
+    lines = ["Conectado como " + data["username"]]
+    lines.extend("{callsign}  ·  {band}  ·  {mode}".format(**row)
+                 for row in data["reservations"])
+    if not data["reservations"]:
+        lines.append("Sin reservas activas")
+    return "\n".join(lines)
+
+
+def connect(logout=False, *, silent=False, cancel=None, poll=False):
+    global _access, _deadline
+    if poll and _access and time.monotonic() < _deadline:
+        data = station(_access)
+        if data is not None:
+            return describe(data)
+    _access = None
     refresh = keyring.get_password(BASE, CLIENT)
     if logout:
         if refresh:
@@ -88,12 +122,12 @@ def connect(logout=False, *, silent=False, cancel=None):
         if token is None:
             return None
     keyring.set_password(BASE, CLIENT, token["refresh_token"])
-    response = requests.get(BASE + "me/", headers={
-        "Authorization": "Bearer " + token["access_token"]
-    }, timeout=15, allow_redirects=False)
-    if response.status_code != 200:
-        raise RuntimeError("No se pudo verificar el operador.")
-    return "Conectado como " + response.json()["username"]
+    data = station(token["access_token"])
+    if data is None:
+        raise AuthorizationRequired("Cierra sesión y vuelve a entrar para autorizar las reservas.")
+    _access = token["access_token"]
+    _deadline = time.monotonic() + max(0, int(token.get("expires_in", 600)) - 45)
+    return describe(data)
 
 
 if __name__ == "__main__":
