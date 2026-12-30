@@ -35,12 +35,18 @@ def run_action(action, cancel, results):
 LABELS = dict(sent="Enviado", pending="Pendiente", review="Revisar", resolved="Resuelto")
 REASONS = dict(reservation="La reserva no coincide. Comprueba el indicativo, la banda y el modo.",
                stale="Reserva cerrada o fecha fuera de la reserva. Revisa el libro.",
-               frequency="La frecuencia no corresponde a la banda. Comprueba N1MM.",
+               frequency="La frecuencia no corresponde a la banda. Comprueba el log.",
                duplicate="Posible duplicado. Comprueba el libro antes de marcarlo como resuelto.",
                conflict="El contacto original tiene datos distintos. Revisa ambas versiones.",
                invalid="Datos no válidos. Comprueba el indicativo y los reportes.",
                contactdelete="Borrado en N1MM. Comprueba el libro manualmente.",
                contactreplace="Editado en N1MM. Comprueba el libro manualmente.")
+
+
+SHORT = dict(none="Sin reserva activa", station="Indicativo distinto", band="Banda distinta",
+             mode="Modo distinto", reservation="Reserva distinta", stale="Fuera de reserva",
+             frequency="Frecuencia", duplicate="Posible duplicado", conflict="Conflicto",
+             invalid="Datos no válidos", contactdelete="Borrado en N1MM", contactreplace="Editado en N1MM")
 
 
 class Monitor:
@@ -57,7 +63,7 @@ class Monitor:
         self.priority = None
         bar = ttk.Frame(panel)
         bar.pack(fill="x", pady=(14, 8))
-        ttk.Label(bar, text="N1MM+", style="Strong.TLabel").pack(side="left")
+        ttk.Label(bar, text="Registro UDP", style="Strong.TLabel").pack(side="left")
         self.output = ttk.Label(bar, foreground="#126659")
         self.output.pack(side="left", padx=12)
         self.toggle = ttk.Button(bar, text="Escuchar", command=self.start)
@@ -66,6 +72,8 @@ class Monitor:
         self.port.insert(0, self.box.udp_port())
         self.port.pack(side="right", padx=8)
         ttk.Label(bar, text="UDP local").pack(side="right")
+        self.radio = ttk.Label(panel, wraplength=760, style="Strong.TLabel")
+        self.radio.pack(anchor="w")
         ttk.Separator(panel).pack(fill="x", pady=6)
         tools = ttk.Frame(panel)
         tools.pack(fill="x", pady=8)
@@ -78,9 +86,9 @@ class Monitor:
         self.group.bind("<<ComboboxSelected>>", lambda e: self.page(0))
         grid = ttk.Frame(panel)
         grid.pack(fill="both", expand=True)
-        cols = ("UTC", "Estación", "Corresponsal", "Banda", "Modo", "kHz", "Estado")
+        cols = ("UTC", "Estación", "Corresponsal", "Banda", "Modo", "kHz", "Estado", "Motivo")
         self.table = ttk.Treeview(grid, columns=cols, show="headings", selectmode="browse", height=8)
-        for col, width in zip(cols, (130, 94, 115, 64, 65, 88, 125)):
+        for col, width in zip(cols, (130, 94, 115, 64, 65, 88, 96, 165)):
             self.table.heading(col, text=col)
             self.table.column(col, width=width, minwidth=42, anchor="center")
         scroll = ttk.Scrollbar(grid, command=self.table.yview)
@@ -134,7 +142,8 @@ class Monitor:
             tag = state if state in ("sent", "pending", "resolved") else "review"
             freq = f"{float(body['frequency']) * 1000:.2f}" if body["frequency"] else "—"
             values = (body["utc"][5:].replace("T", " "), body["station"], body["call"],
-                      body["band"], body["mode"], freq, LABELS[tag])
+                      body["band"], body["mode"], freq, LABELS[tag],
+                      SHORT.get(body.get("reason", state), "Revisión manual") if tag == "review" else "")
             self.table.insert("", "end", iid=key, values=values, tags=(tag,))
         if selected and selected[0] in self.items:
             self.table.selection_set(selected[0])
@@ -154,6 +163,10 @@ class Monitor:
                                         and body.get("reservation"))
         self.retry_btn.configure(state="normal" if retry else "disabled")
         self.resolve_btn.configure(state="normal" if state in REASONS else "disabled")
+        if state == "reservation" and body.get("reason"):
+            expected = body.get("expected") or "Ninguna"
+            self.hint.configure(text=f"No enviado · Reserva al recibir el QSO: {expected}.")
+            return
         self.hint.configure(text=REASONS.get(state, LABELS.get(state,
             "Selecciona un contacto para ver el detalle." if self.items else "Sin contactos en esta vista.")))
 
@@ -218,6 +231,9 @@ class Monitor:
         session = auth.current
         if session:
             self.profile = session[0]
+        if self.receiver and self.receiver.radio:
+            text, color = self.receiver.radio.banner(self.profile if session else None)
+            self.radio.configure(text=text, foreground=color)
         self.render()
         if not self.profile:
             self.counts.configure(text="Solo recepción local · Inicia sesión para enviar")
@@ -254,7 +270,7 @@ class Monitor:
             return
         self.port.configure(state="disabled")
         self.toggle.configure(text="Detener", command=self.stop)
-        self.output.configure(text="Esperando contactos de N1MM")
+        self.output.configure(text="Esperando N1MM+, WSJT-X o JTDX")
         self.tick()
 
     def tick(self):
@@ -265,7 +281,7 @@ class Monitor:
                 self.output.configure(text=f"Recibido · {last.call} · {last.time:%H:%M:%S} UTC")
         except sqlite3.Error:
             self.stop()
-            self.output.configure(text="Error de almacenamiento. Revisa el log de N1MM.")
+            self.output.configure(text="Error de almacenamiento. Revisa el log original.")
             return
         except OSError:
             self.stop()
@@ -280,6 +296,7 @@ class Monitor:
         if self.receiver:
             self.receiver.close()
             self.receiver = None
+        self.radio.configure(text="")
         self.port.configure(state="normal")
         self.toggle.configure(text="Escuchar", command=self.start)
         self.output.configure(text="Escucha detenida")
@@ -293,7 +310,7 @@ class Desktop:
         self.operator = None
         self.busy = False
         root.title("QuendaSync")
-        root.minsize(800, 540)
+        root.minsize(920, 580)
         style = ttk.Style(root)
         style.theme_use("clam")
         style.configure(".", background="#f4f7fa", foreground="#172d43", font=("Segoe UI", 10))
