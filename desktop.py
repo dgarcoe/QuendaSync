@@ -34,7 +34,7 @@ def run_action(action, cancel, results):
 
 
 LABELS = dict(sent="Enviado", pending="Pendiente", review="Revisar", resolved="Resuelto")
-REASONS = dict(reservation="La reserva no coincide. Comprueba el indicativo, la banda y el modo.",
+REASONS = dict(disabled="El gestor ha desactivado QuendaSync en este indicativo.", reservation="La reserva no coincide. Comprueba el indicativo, la banda y el modo.",
                stale="Reserva cerrada o fecha fuera de la reserva. Revisa el libro.",
                frequency="La frecuencia no corresponde a la banda. Comprueba el log.",
                duplicate="Posible duplicado. Comprueba el libro antes de marcarlo como resuelto.",
@@ -44,7 +44,7 @@ REASONS = dict(reservation="La reserva no coincide. Comprueba el indicativo, la 
                contactreplace="Editado en N1MM. Comprueba el libro manualmente.")
 
 
-SHORT = dict(none="Sin reserva activa", station="Indicativo distinto", band="Banda distinta",
+SHORT = dict(disabled="Sync desactivada", none="Sin reserva activa", station="Indicativo distinto", band="Banda distinta",
              mode="Modo distinto", reservation="Reserva distinta", stale="Fuera de reserva",
              frequency="Frecuencia", duplicate="Posible duplicado", conflict="Conflicto",
              invalid="Datos no válidos", contactdelete="Borrado en N1MM", contactreplace="Editado en N1MM")
@@ -220,7 +220,7 @@ class Monitor:
 
     def selection(self):
         state, body = self.selected() or ("", {})
-        retry = state == "pending" or (state in ("reservation", "stale", "frequency", "invalid")
+        retry = state == "pending" or (state in ("disabled", "reservation", "stale", "frequency", "invalid")
                                         and body.get("reservation"))
         self.retry_btn.configure(state="normal" if retry else "disabled")
         self.resolve_btn.configure(state="normal" if state in REASONS else "disabled")
@@ -294,7 +294,8 @@ class Monitor:
             self.profile = session[0]
         reading = self.receiver.radio if self.receiver else None
         status = self.presence.update(session, reading, self.share.get())
-        self.connection.configure(text=status)
+        device = self.profile.get("device") if self.profile else None
+        self.connection.configure(text=f"Equipo #{device} · {status}" if device else status)
         if self.receiver and self.receiver.radio:
             text, color = self.receiver.radio.banner(self.profile if session else None)
             self.radio.configure(text=text, foreground=color)
