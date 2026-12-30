@@ -1,6 +1,6 @@
 # QuendaSync
 
-Cliente de escritorio y consola para iniciar sesión con QuendAward Plus. Solo consulta el nombre del operador.
+Cliente de escritorio y consola para iniciar sesión con QuendAward Plus. Muestra el operador y sus reservas activas (indicativo especial, banda y modo). La ventana actualiza la lista cada 30 segundos. La consola muestra una consulta puntual. Si ya tenías una sesión con permiso solo de perfil, ciérrala y vuelve a entrar para autorizar la consulta de reservas.
 
 ## Preparación del servidor
 
