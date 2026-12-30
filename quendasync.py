@@ -40,7 +40,7 @@ class Callback(BaseHTTPRequestHandler):
 
 
 def login(cancel=None):
-    session = OAuth2Session(CLIENT, redirect_uri=CALLBACK, scope=["profile", "reservations"], pkce="S256")
+    session = OAuth2Session(CLIENT, redirect_uri=CALLBACK, scope=["profile", "reservations", "qso_write"], pkce="S256")
     url, state = session.authorization_url(BASE + "authorize/", state=secrets.token_urlsafe(32))
     with HTTPServer(("127.0.0.1", 48921), Callback) as server:
         server.state, server.result, server.timeout = state, None, 1
@@ -64,6 +64,7 @@ class AuthorizationRequired(RuntimeError):
     pass
 
 
+current = None
 _access = None
 _deadline = 0
 
@@ -89,11 +90,13 @@ def describe(data):
 
 
 def connect(logout=False, *, silent=False, cancel=None, poll=False):
-    global _access, _deadline
+    global _access, _deadline, current
     if poll and _access and time.monotonic() < _deadline:
         data = station(_access)
         if data is not None:
+            current = (data, _access, _deadline)
             return describe(data)
+    current = None
     _access = None
     refresh = keyring.get_password(BASE, CLIENT)
     if logout:
@@ -124,9 +127,10 @@ def connect(logout=False, *, silent=False, cancel=None, poll=False):
     keyring.set_password(BASE, CLIENT, token["refresh_token"])
     data = station(token["access_token"])
     if data is None:
-        raise AuthorizationRequired("Cierra sesión y vuelve a entrar para autorizar las reservas.")
+        raise AuthorizationRequired("Cierra sesión y vuelve a entrar para autorizar el envío de QSOs.")
     _access = token["access_token"]
     _deadline = time.monotonic() + max(0, int(token.get("expires_in", 600)) - 45)
+    current = (data, _access, _deadline)
     return describe(data)
 
 
