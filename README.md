@@ -1,6 +1,6 @@
 # QuendaSync
 
-Cliente de escritorio y consola para iniciar sesión con QuendAward Plus. Muestra el operador y sus reservas activas (indicativo especial, banda y modo). La ventana actualiza la lista cada 30 segundos. La consola muestra una consulta puntual. Si ya tenías una sesión con permiso solo de perfil, ciérrala y vuelve a entrar para autorizar la consulta de reservas.
+Cliente de escritorio y consola para iniciar sesión con QuendAward Plus. Muestra el operador y sus reservas activas (indicativo especial, banda y modo). La ventana actualiza la lista cada 30 segundos. La consola muestra una consulta puntual. Actualiza primero el servidor y después el cliente. Cierra la sesión anterior e inicia sesión de nuevo para autorizar el permiso qso_write.
 
 ## Preparación del servidor
 
@@ -34,7 +34,7 @@ La ventana requiere Tkinter (en Debian y Ubuntu, python3-tk). Para seguir usando
 
 Ejecuta `python quendasync.py logout` para revocar la sesión del cliente. La sesión web sigue abierta. También puedes revocar el acceso desde /quendaward/sync/sessions/ en el servidor.
 
-La captura del código requiere que el puerto local 48921 esté libre. No se guarda la contraseña. El cliente no envía contactos al servidor en esta versión.
+La captura del código requiere que el puerto local 48921 esté libre. No se guarda la contraseña. La ventana de escritorio envía automáticamente los contactos nuevos que coinciden con la reserva.
 
 ## N1MM Logger+ en el mismo ordenador
 
@@ -42,6 +42,12 @@ La captura del código requiere que el puerto local 48921 esté libre. No se gua
 2. En N1MM+ abre Config → Config Ports… → Broadcast Data. Activa Contact Info (Contacts) con destino `127.0.0.1:12060`. Si ya tienes otros destinos, conserva los existentes y separa las direcciones con espacios.
 3. Al guardar un QSO aparecerán hora, corresponsal, indicativo de estación, banda, modo y frecuencia TX si está disponible. Si el puerto está ocupado, usa otro en ambos programas y pulsa Escuchar.
 
-El monitor muestra los tres registros más recientes y conserva hasta 50 en memoria para identificar repeticiones, ediciones y borrados por ID. Detener o cerrar descarta el historial. No comprueba la reserva ni modifica el libro de QuendAward. UDP puede perder mensajes.
+El monitor muestra los tres registros más recientes y conserva hasta 50 en memoria para identificar repeticiones, ediciones y borrados por ID. Detener la escucha conserva la cola y no detiene los envíos pendientes. UDP puede perder mensajes. Mantén el log de N1MM como copia original.
+
+## Sincronización
+
+Antes de operar, inicia sesión y espera a que se muestre la reserva. Configura mycall en N1MM con el indicativo especial. Sin sesión solo hay vista local. Durante una caída de red se usa la última reserva consultada. El servidor comprueba de nuevo el operador, la reserva original, la hora UTC, la banda, el modo y la frecuencia si se proporciona. No reasigna contactos a reservas posteriores.
+
+La cola SQLite en ~/.quendasync/contacts.sqlite3 conserva los datos de contactos en claro, incluidos los enviados, sin credenciales. Protege tu cuenta del sistema. Los envíos sin confirmación se reintentan tras 15 segundos o al volver a iniciar sesión con la misma cuenta. Las reservas caducadas, los conflictos, las ediciones y los borrados requieren comprobación manual en Revisar contactos. No se modifica ni borra automáticamente un QSO ya registrado. Contrasta los datos con el libro y corrige o importa manualmente lo que falte.
 
 [Documentación UDP de N1MM+](https://n1mmwp.hamdocs.com/appendices/external-udp-broadcasts/).
