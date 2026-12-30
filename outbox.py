@@ -41,6 +41,19 @@ class Outbox:
                     frequency=str(Decimal(row.tx_hz) / 1000000) if row.tx_hz else "",
                     reservation=slots[0]["reservation"] if len(slots) == 1 else None)
         state = "pending" if body["reservation"] else "reservation"
+        if not slots and row.event == "contactinfo":
+            active = profile["reservations"]
+            same = [s for s in active if s["callsign"].upper() == row.station]
+            if not active:
+                body["reason"] = "none"
+            elif not same:
+                body["reason"] = "station"
+            elif not any(s["band"] == row.band for s in same):
+                body["reason"] = "band"
+            else:
+                body["reason"] = "mode"
+            body["expected"] = ", ".join(
+                "{callsign} {band} {mode}".format(**s) for s in (same or active))
         if row.event != "contactinfo":
             state = row.event
         with self.db:
