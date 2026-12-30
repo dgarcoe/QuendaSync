@@ -90,7 +90,9 @@ def digital(packet, contact):
     try:
         if number("I") != 0xadbccbda or number("I") not in (2, 3) or number("I") != 5:
             return None
-        string()  # Instance ID
+        instance = string().upper()
+        origin = "JTDX" if instance.startswith("JTDX") else (
+            "WSJT-X" if instance.startswith("WSJT-X") else "QuendaSync")
         timestamp()  # End of contact
         call = string().upper()
         string()  # DX grid
@@ -106,7 +108,7 @@ def digital(packet, contact):
             return None
         band = band_for(hz) or "?"
         key = ("digital", station, call, utc.isoformat(), band, mode)
-        return contact(key, "contactinfo", utc, station, call, band, mode, hz, sent, received)
+        return contact(key, "contactinfo", utc, station, call, band, mode, hz, sent, received, origin)
     except (ValueError, OverflowError, struct.error):
         return None
 
