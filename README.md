@@ -1,6 +1,6 @@
 # QuendaSync
 
-Primer cliente de consola para iniciar sesión con QuendAward Plus. Solo consulta el nombre del operador.
+Cliente de escritorio y consola para iniciar sesión con QuendAward Plus. Solo consulta el nombre del operador.
 
 ## Preparación del servidor
 
@@ -25,10 +25,12 @@ Con Python 3.12 y un almacén seguro del sistema disponible para keyring:
 
 ```sh
 python -m pip install -r requirements.txt
-python quendasync.py
+python desktop.py
 ```
 
-Autoriza en el navegador y vuelve a la consola. La siguiente ejecución renueva la sesión automáticamente. Si el navegador ya tiene abierta otra cuenta, comprueba el operador antes de autorizar.
+Pulsa **Iniciar sesión** y autoriza en el navegador. La ventana mostrará el operador conectado. Para interrumpir la espera pulsa **Cancelar**. Para salir de tu cuenta pulsa **Cerrar sesión**. Cerrar la ventana conserva la sesión.
+
+La ventana requiere Tkinter (en Debian y Ubuntu, python3-tk). Para seguir usando la consola ejecuta `python quendasync.py`. La siguiente ejecución renueva la sesión automáticamente. Si el navegador ya tiene abierta otra cuenta, comprueba el operador antes de autorizar.
 
 Ejecuta `python quendasync.py logout` para revocar la sesión del cliente. La sesión web sigue abierta. También puedes revocar el acceso desde /quendaward/sync/sessions/ en el servidor.
 
