@@ -2,6 +2,16 @@
 
 Cliente de escritorio y consola para iniciar sesión con QuendAward Plus. Muestra el operador y sus reservas activas (indicativo especial, banda y modo). La ventana actualiza la lista cada 30 segundos. La consola muestra una consulta puntual. Actualiza primero el servidor y después el cliente. Cierra la sesión anterior e inicia sesión de nuevo para autorizar el permiso qso_write.
 
+## Windows x64
+
+Ejecuta QuendaSync.exe. El cliente recuerda el puerto UDP tras una escucha correcta. El indicador de escucha confirma que el puerto está abierto. Al recibir un mensaje muestra el último corresponsal y la hora UTC.
+
+La tabla muestra 100 contactos por página del operador conectado. Selecciona una fila para consultar el motivo del estado. Reintentar da prioridad a un envío pendiente o repite una solicitud rechazada con la reserva original cuando procede. Los conflictos, borrados, ediciones y duplicados se revisan manualmente. Marcar resuelto cambia únicamente el estado local tras confirmar. Exportar pendientes genera una copia ADIF sin detener los envíos. Evita importar la copia si esos mismos contactos ya se han sincronizado.
+
+### Compilar en Windows
+
+Con Python 3.12 x64 instalado, ejecuta `./build.ps1` en PowerShell desde el repositorio. El script instala dependencias, ejecuta las pruebas, construye dist/QuendaSync.exe con PyInstaller y prueba la apertura de la ventana sin conexión. El flujo Windows de GitHub Actions permite solicitar la compilación manualmente y descargar el artefacto QuendaSync-Windows-x64 si la ejecución termina correctamente.
+
 ## Preparación del servidor
 
 En la rama feature/quendasync-v1 de QuendAward_Plus, instalar requirements.txt y ejecutar python manage.py migrate. Registrar una vez desde python manage.py shell:
@@ -42,7 +52,7 @@ La captura del código requiere que el puerto local 48921 esté libre. No se gua
 2. En N1MM+ abre Config → Config Ports… → Broadcast Data. Activa Contact Info (Contacts) con destino `127.0.0.1:12060`. Si ya tienes otros destinos, conserva los existentes y separa las direcciones con espacios.
 3. Al guardar un QSO aparecerán hora, corresponsal, indicativo de estación, banda, modo y frecuencia TX si está disponible. Si el puerto está ocupado, usa otro en ambos programas y pulsa Escuchar.
 
-El monitor muestra los tres registros más recientes y conserva hasta 50 en memoria para identificar repeticiones, ediciones y borrados por ID. Detener la escucha conserva la cola y no detiene los envíos pendientes. UDP puede perder mensajes. Mantén el log de N1MM como copia original.
+El receptor conserva hasta 50 eventos en memoria para identificar repeticiones, ediciones y borrados por ID. Detener la escucha conserva la cola y no detiene los envíos pendientes. UDP puede perder mensajes. Mantén el log de N1MM como copia original.
 
 ## Sincronización
 
