@@ -57,6 +57,15 @@ class Outbox:
         if row.event != "contactinfo":
             state = row.event
         with self.db:
+            previous = self.db.execute("SELECT body FROM contacts WHERE event=? AND owner=?",
+                                       (key, owner)).fetchone()
+            if previous and row.event != "contactinfo":
+                original = json.loads(previous[0])
+                body["reservation"] = original["reservation"]
+                if row.event == "contactdelete":
+                    body = original
+                elif original["station"] != row.station:
+                    state = "conflict"
             encoded = json.dumps(body)
             self.db.execute("INSERT OR IGNORE INTO contacts VALUES(?,?,?,?)",
                             (key, owner, encoded, state))
@@ -115,6 +124,18 @@ class Outbox:
                 "UPDATE contacts SET state=? WHERE owner=? AND event=? AND state=? AND body=?",
                 (action, owner, body["event_id"], original, json.dumps(body))).rowcount == 1
 
+    def reconcile(self, owner, before, state, body):
+        """Refuse to overwrite a newer UDP event while the comparison is open."""
+        key = body["event_id"]
+        with self.db:
+            if before is None:
+                return self.db.execute("INSERT OR IGNORE INTO contacts VALUES(?,?,?,?)",
+                                       (key, owner, json.dumps(body), state)).rowcount == 1
+            old_state, old_body = before
+            return self.db.execute(
+                "UPDATE contacts SET body=?,state=? WHERE event=? AND owner=? AND state=? AND body=?",
+                (json.dumps(body), state, key, owner, old_state, json.dumps(old_body))).rowcount == 1
+
     def export(self, owner):
         lines = []
         for state, row in self.rows(owner, "Pendientes", -1):
@@ -143,7 +164,7 @@ def deliver(url, token, body):
                 return "sent"
         if response.status_code in (400, 409):
             code = response.json().get("error")
-            if code in ("duplicate", "stale", "conflict", "frequency", "invalid", "reservation", "disabled"):
+            if code in ("duplicate", "stale", "conflict", "frequency", "invalid", "reservation", "disabled", "deleted"):
                 return code
     except (requests.RequestException, ValueError, AttributeError):
         pass
