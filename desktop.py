@@ -1,4 +1,4 @@
-"""Interfaz de escritorio de QuendaSync."""
+"""QuendaSync desktop interface."""
 from queue import Empty, Queue
 from threading import Event, Thread
 import time
