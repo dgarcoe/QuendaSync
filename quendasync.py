@@ -1,4 +1,4 @@
-"""Login de QuendaSync para la instalación de EA1RFI."""
+"""QuendaSync browser sign-in and session management for QuendAward Plus."""
 import secrets
 import sys
 import time
