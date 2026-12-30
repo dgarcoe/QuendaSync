@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 import re
 import socket
+from radio import Radio, digital, mode_for, telemetry
 from xml.etree import ElementTree as ET
 
 BANDS = dict(zip("1.8 3.5 5 7 10 14 18 21 24 28 40 50 144 420 432".split(),
@@ -31,24 +32,26 @@ class Contact:
 
 
 def parse(packet):
+    if packet.startswith(bytes.fromhex("adbccbda")):
+        return digital(packet, Contact)
     if len(packet) > 32768 or b"\x00" in packet or b"<!DOCTYPE" in packet:
         return None
     try:
         root = ET.fromstring(packet.decode("utf-8-sig"))
-        if root.tag not in EVENTS:
+        if root.tag not in EVENTS and root.tag.lower() != "radioinfo":
             return None
         fields = {child.tag.lower(): (child.text or "").strip() for child in root}
         if fields.get("app", "").upper() != "N1MM":
             return None
+        if root.tag.lower() == "radioinfo":
+            return telemetry(fields)
         station, call = fields["mycall"].upper(), fields["call"].upper()
         if not all(re.fullmatch(r"[A-Z0-9/-]{1,24}", s) for s in (station, call)):
             return None
         utc = datetime.strptime(fields["timestamp"], "%Y-%m-%d %H:%M:%S")
         key = (fields.get("contestnr"), fields.get("id") or (station, call, utc))
         band = BANDS.get(fields["band"], fields["band"][:8] + " MHz")
-        mode = fields.get("mode", "").upper()
-        if mode in ("USB", "LSB", "PH"):
-            mode = "SSB"
+        mode = mode_for(fields.get("mode", ""))
         hz = int(fields.get("txfreq") or 0) * 10
         if not 0 <= hz <= 10**12 or (root.tag != "contactdelete" and
                                     not re.fullmatch("[A-Z0-9-]{1,12}", mode)):
@@ -63,6 +66,7 @@ class Receiver:
     def __init__(self, port=12060):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.recent = OrderedDict()
+        self.radio = None
         try:
             self.sock.bind(("127.0.0.1", port))
             self.sock.setblocking(False)
@@ -81,6 +85,9 @@ class Receiver:
             except BlockingIOError:
                 break
             contact = parse(packet)
+            if isinstance(contact, Radio):
+                self.radio = contact
+                continue
             if contact is None or self.recent.get(contact.key) == contact:
                 continue
             if receive:
