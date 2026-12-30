@@ -18,6 +18,17 @@ class Outbox:
         self.db.execute("""CREATE TABLE IF NOT EXISTS contacts (
             event TEXT PRIMARY KEY, owner INTEGER, body TEXT, state TEXT)""")
 
+        self.db.execute("CREATE INDEX IF NOT EXISTS by_owner ON contacts(owner,state)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT)")
+
+    def udp_port(self):
+        row = self.db.execute("SELECT value FROM settings WHERE name='port'").fetchone()
+        return row[0] if row else "12060"
+
+    def save_port(self, port):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO settings VALUES('port',?)", (str(port),))
+
     def record(self, row, profile):
         owner = profile["operator_id"]
         key = str(uuid5(NAMESPACE_URL, json.dumps([owner, row.key], default=str)))
@@ -43,7 +54,13 @@ class Outbox:
                 self.db.execute("""UPDATE contacts SET state='conflict'
                     WHERE event=? AND body<>? AND state='pending'""", (key, encoded))
 
-    def next(self, owner):
+    def next(self, owner, priority=None):
+        if priority:
+            selected = self.db.execute(
+                "SELECT body FROM contacts WHERE owner=? AND event=? AND state='pending'",
+                (owner, priority)).fetchone()
+            if selected:
+                return json.loads(selected[0])
         row = self.db.execute("""SELECT body FROM contacts WHERE owner=? AND state='pending'
                                ORDER BY rowid LIMIT 1""", (owner,)).fetchone()
         return json.loads(row[0]) if row else None
@@ -56,13 +73,49 @@ class Outbox:
     def status(self, owner):
         counts = dict(self.db.execute(
             "SELECT state,count(*) FROM contacts WHERE owner=? GROUP BY state", (owner,)))
+        counts.pop("resolved", None)
         sent = counts.pop("sent", 0)
         pending = counts.pop("pending", 0)
         return f"Enviados {sent} · Pendientes {pending} · Revisar {sum(counts.values())}"
 
+    def rows(self, owner, group="Todos", limit=150, offset=0):
+        clause = {
+            "Todos": "1", "Pendientes": "state='pending'", "Enviados": "state='sent'",
+            "Revisar": "state NOT IN ('sent','pending','resolved')",
+            "Resueltos": "state='resolved'",
+        }[group]
+        cursor = self.db.execute(
+            f"SELECT state,body FROM contacts WHERE owner=? AND {clause} ORDER BY rowid DESC LIMIT ? OFFSET ?",
+            (owner, limit, offset))
+        return [(state, json.loads(body)) for state, body in cursor]
+
+    def change(self, owner, body, original, action):
+        if original in ("sent", "resolved", "pending"):
+            return False
+        if action == "pending":
+            if original not in ("reservation", "stale", "frequency", "invalid") or not body["reservation"]:
+                return False
+        elif action != "resolved":
+            return False
+        with self.db:
+            return self.db.execute(
+                "UPDATE contacts SET state=? WHERE owner=? AND event=? AND state=? AND body=?",
+                (action, owner, body["event_id"], original, json.dumps(body))).rowcount == 1
+
+    def export(self, owner):
+        lines = []
+        for state, row in self.rows(owner, "Pendientes", -1):
+            date, utc = row["utc"].split("T")
+            fields = dict(CALL=row["call"], STATION_CALLSIGN=row["station"],
+                          QSO_DATE=date.replace("-", ""), TIME_ON=utc.replace(":", ""),
+                          BAND=row["band"], MODE=row["mode"], FREQ=row["frequency"],
+                          RST_SENT=row["rst_sent"], RST_RCVD=row["rst_rcvd"])
+            lines.append("".join(f"<{k}:{len(v)}>{v}" for k, v in fields.items() if v) + "<EOR>\n")
+        return "".join(lines)
+
     def review(self, owner):
         for state, body in self.db.execute(
-                "SELECT state,body FROM contacts WHERE owner=? AND state NOT IN ('sent','pending') ORDER BY rowid DESC",
+                "SELECT state,body FROM contacts WHERE owner=? AND state NOT IN ('sent','pending','resolved') ORDER BY rowid DESC",
                 (owner,)):
             yield state, json.loads(body)
 
