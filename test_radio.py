@@ -68,3 +68,21 @@ class RadioTests(unittest.TestCase):
         body = box.rows(7)[0][1]
         self.assertEqual(body["reason"], "station")
         self.assertEqual(body["expected"], "EG40RKV 10m FT8")
+
+
+class PresenceTests(unittest.TestCase):
+    def test_share_only_unique_matches(self):
+        from radio import station_updates
+        tx = parse(RADIO)
+        slots = [dict(reservation=1, band="10m", mode="SSB")]
+        profile = dict(reservations=slots)
+        self.assertEqual(station_updates(profile, tx, False), ((1, "SSB", 0),))
+        self.assertEqual(station_updates(profile, tx, True), ((1, "SSB", 28300000),))
+        self.assertEqual(station_updates(PROFILE, tx, True)[0][2], 0)
+        slots.append(dict(reservation=2, band="10m", mode="SSB"))
+        self.assertFalse(any(row[2] for row in station_updates(profile, tx, True)))
+
+    def test_stale(self):
+        from radio import Radio, station_updates
+        from time import monotonic
+        self.assertEqual(station_updates(PROFILE, Radio(28074000, "FT8", monotonic()-31), True)[0][2], 0)
