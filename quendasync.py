@@ -40,7 +40,7 @@ class Callback(BaseHTTPRequestHandler):
 
 
 def login(cancel=None):
-    session = OAuth2Session(CLIENT, redirect_uri=CALLBACK, scope=["profile", "reservations", "qso_write"], pkce="S256")
+    session = OAuth2Session(CLIENT, redirect_uri=CALLBACK, scope=["profile", "reservations", "qso_write", "qso_manage"], pkce="S256")
     url, state = session.authorization_url(BASE + "authorize/", state=secrets.token_urlsafe(32))
     with HTTPServer(("127.0.0.1", 48921), Callback) as server:
         server.state, server.result, server.timeout = state, None, 1
