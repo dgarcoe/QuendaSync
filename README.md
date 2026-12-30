@@ -1,5 +1,7 @@
 # QuendaSync
 
+[![Licencia GPLv3+](https://img.shields.io/badge/License-GPLv3%2B-blue.svg)](LICENSE)
+
 Cliente de escritorio y consola para iniciar sesión con QuendAward Plus. Muestra el operador y sus reservas activas (indicativo especial, banda y modo). La ventana actualiza la lista cada 30 segundos. La consola muestra una consulta puntual. Actualiza primero el servidor y después el cliente. Cierra la sesión anterior e inicia sesión de nuevo para autorizar el permiso qso_write.
 
 ## Windows x64
@@ -61,3 +63,11 @@ Antes de operar, inicia sesión y espera a que se muestre la reserva. Configura 
 La cola SQLite en ~/.quendasync/contacts.sqlite3 conserva los datos de contactos en claro, incluidos los enviados, sin credenciales. Protege tu cuenta del sistema. Los envíos sin confirmación se reintentan tras 15 segundos o al volver a iniciar sesión con la misma cuenta. Las reservas caducadas, los conflictos, las ediciones y los borrados requieren comprobación manual en Revisar contactos. No se modifica ni borra automáticamente un QSO ya registrado. Contrasta los datos con el libro y corrige o importa manualmente lo que falte.
 
 [Documentación UDP de N1MM+](https://n1mmwp.hamdocs.com/appendices/external-udp-broadcasts/).
+
+## Licencia
+
+Copyright © 2026 Daniel García Coego.
+
+QuendaSync se distribuye bajo la [Licencia Pública General de GNU, versión 3](LICENSE) o, a tu elección, cualquier versión posterior. Se ofrece sin garantía alguna.
+
+SPDX-License-Identifier: GPL-3.0-or-later
