@@ -49,7 +49,7 @@ In the **QuendaSync** repository, use Python 3.12 with Tkinter and a system cred
 python -m venv .venv
 ```
 
-Activate the environment with `.\.venv\\Scripts\\Activate.ps1` in Windows PowerShell or `. .venv/bin/activate` on Linux. Then run the following commands.
+Activate the environment with `.\.venv\Scripts\Activate.ps1` in Windows PowerShell or `. .venv/bin/activate` on Linux. Then run the following commands.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -83,7 +83,7 @@ python -m unittest discover -v
 On Windows with 64-bit Python 3.12, run the [build script](../build.ps1) in PowerShell.
 
 ```powershell
-.\\build.ps1
+.\build.ps1
 ```
 
 The script installs dependencies, runs the tests, packages `dist/QuendaSync.exe` with PyInstaller and checks that the window can initialize offline. Test the complete sign-in and upload flow separately with a staging account and a test callsign.
