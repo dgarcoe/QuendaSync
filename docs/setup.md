@@ -31,15 +31,16 @@ app, created = Application.objects.get_or_create(
 
 If the client already exists, check its settings. `get_or_create` leaves existing values unchanged. The callback runs on the operator's computer. The server must recognize HTTPS behind the reverse proxy.
 
-The desktop client requests three permissions.
+The desktop client requests four permissions.
 
 | Scope | Purpose |
 | --- | --- |
 | `profile` | Identify the signed-in operator |
 | `reservations` | Read that operator's active reservations |
 | `qso_write` | Submit contacts for an authorized reservation |
+| `qso_manage` | Compare the operator's own log and correct or remove linked QuendaSync records |
 
-Operators upgrading from a read-only client should sign out and sign in again to grant write access.
+Apply migration 0042 before deploying the recovery client. Sign out of older clients and sign in again to consent to log management. Existing upload-only grants cannot use the ledger or correction endpoints. To serve the new package, place QuendaSync-Windows-x64-Recovery.zip at the server repository root before rebuilding the image.
 
 ## Run from source
 
