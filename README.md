@@ -1,73 +1,95 @@
-# QuendaSync
+<h1 align="center">QuendaSync</h1>
 
-[![Licencia GPLv3+](https://img.shields.io/badge/License-GPLv3%2B-blue.svg)](LICENSE)
+<p align="center"><strong>Live QSO logging from N1MM Logger+ to QuendAward Plus</strong></p>
 
-Cliente de escritorio y consola para iniciar sesión con QuendAward Plus. Muestra el operador y sus reservas activas (indicativo especial, banda y modo). La ventana actualiza la lista cada 30 segundos. La consola muestra una consulta puntual. Actualiza primero el servidor y después el cliente. Cierra la sesión anterior e inicia sesión de nuevo para autorizar el permiso qso_write.
+Reserve a band and mode in [QuendAward Plus](https://github.com/dgarcoe/QuendAward_Plus), then log contacts in N1MM Logger+ as usual. QuendaSync runs on the same computer and sends matching QSOs to the special callsign's logbook.
 
-## Windows x64
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-x64-0078D4)
+[![License](https://img.shields.io/badge/License-GPLv3%2B-blue.svg)](LICENSE)
 
-Ejecuta QuendaSync.exe. El cliente recuerda el puerto UDP tras una escucha correcta. El indicador de escucha confirma que el puerto está abierto. Al recibir un mensaje muestra el último corresponsal y la hora UTC.
+## ✨ Features
 
-La tabla muestra 100 contactos por página del operador conectado. Selecciona una fila para consultar el motivo del estado. Reintentar da prioridad a un envío pendiente o repite una solicitud rechazada con la reserva original cuando procede. Los conflictos, borrados, ediciones y duplicados se revisan manualmente. Marcar resuelto cambia únicamente el estado local tras confirmar. Exportar pendientes genera una copia ADIF sin detener los envíos. Evita importar la copia si esos mismos contactos ya se han sincronizado.
+| Feature | How it works |
+| --- | --- |
+| Browser sign-in | Use your existing QuendAward account and resume your session on the next launch. |
+| Active reservations | Check your special callsign, band and mode. The list refreshes every 30 seconds. |
+| N1MM Logger+ | Receive contact messages over local UDP and preserve the original UTC timestamp. |
+| Offline queue | Keep unconfirmed contacts on disk and retry them after reconnecting. |
+| Contact review | Inspect rejected contacts, edits and deletions before making changes to the logbook. |
+| ADIF export | Save a copy of pending QSOs for reconciliation. |
 
-### Compilar en Windows
+## 🚀 Quick start
 
-Con Python 3.12 x64 instalado, ejecuta `./build.ps1` en PowerShell desde el repositorio. El script instala dependencias, ejecuta las pruebas, construye dist/QuendaSync.exe con PyInstaller y prueba la apertura de la ventana sin conexión. El flujo Windows de GitHub Actions permite solicitar la compilación manualmente y descargar el artefacto QuendaSync-Windows-x64 si la ejecución termina correctamente.
+Your QuendAward Plus server needs the [QuendaSync integration](https://github.com/dgarcoe/QuendaSync/blob/main/docs/setup.md). The desktop interface currently uses Spanish labels.
 
-## Preparación del servidor
+1. Run `QuendaSync.exe` on the Windows x64 computer running N1MM Logger+. To [run from source](https://github.com/dgarcoe/QuendaSync/blob/main/docs/setup.md#run-from-source), use `python desktop.py`.
+2. Select **Iniciar sesión** (Sign in). Check the operator account in your browser and authorize QuendaSync. Select **Cancelar** (Cancel) to stop waiting for authorization.
+3. Reserve a band and mode in QuendAward Plus. Wait for the reservation to appear in QuendaSync.
+4. Configure N1MM Logger+ as described below. After saving your first QSO, check that its status changes to **Enviado** (Sent).
 
-En la rama feature/quendasync-v1 de QuendAward_Plus, instalar requirements.txt y ejecutar python manage.py migrate. Registrar una vez desde python manage.py shell:
+Select **Cerrar sesión** (Sign out) to revoke the desktop session. Closing the window keeps the session for next time.
 
-```python
-from oauth2_provider.models import Application
-Application.objects.get_or_create(
-    client_id="quendasync",
-    defaults=dict(name="QuendaSync", client_type="public",
-                  authorization_grant_type="authorization-code",
-                  redirect_uris="http://127.0.0.1:48921/callback",
-                  skip_authorization=False),
-)
-```
+## ⚙️ N1MM Logger+ configuration
 
-El servidor debe reconocer HTTPS detrás del proxy. Probar primero en un entorno de pruebas cambiando BASE en quendasync.py a su URL HTTPS con sufijo /sync/. La configuración incluida apunta a ea1rfi.es/quendaward.
+In N1MM Logger+, open **Config → Config Ports… → Broadcast Data**.
 
-## Uso en el escritorio
+| Setting | Value |
+| --- | --- |
+| Contact Info (Contacts) | Enabled |
+| UDP destination | `127.0.0.1:12060` |
+| Station callsign (`mycall`) | The special callsign on your reservation |
 
-Con Python 3.12 y un almacén seguro del sistema disponible para keyring:
+Keep any existing destinations and separate them with spaces. If the port is busy, choose another port in both programs. In QuendaSync, select **Detener** (Stop) if the listener is running, change the port and select **Escuchar** (Listen). QuendaSync remembers the port after a successful start.
 
-```sh
-python -m pip install -r requirements.txt
-python desktop.py
-```
+The listening indicator confirms that the local port is open. The last callsign and UTC time confirm that a contact message arrived. Before sign-in, the receiver only monitors local activity. Contacts received while signed out are not queued.
 
-Pulsa **Iniciar sesión** y autoriza en el navegador. La ventana mostrará el operador conectado. Para interrumpir la espera pulsa **Cancelar**. Para salir de tu cuenta pulsa **Cerrar sesión**. Cerrar la ventana conserva la sesión.
+Keep the N1MM log as your original record. UDP messages can be lost. See the [N1MM Logger+ UDP reference](https://n1mmwp.hamdocs.com/appendices/external-udp-broadcasts/).
 
-La ventana requiere Tkinter (en Debian y Ubuntu, python3-tk). Para seguir usando la consola ejecuta `python quendasync.py`. La siguiente ejecución renueva la sesión automáticamente. Si el navegador ya tiene abierta otra cuenta, comprueba el operador antes de autorizar.
+## 📖 Managing contacts
 
-Ejecuta `python quendasync.py logout` para revocar la sesión del cliente. La sesión web sigue abierta. También puedes revocar el acceso desde /quendaward/sync/sessions/ en el servidor.
+The table shows up to 100 contacts per page for the signed-in operator. Select a row to see its status or the reason it needs attention.
 
-La captura del código requiere que el puerto local 48921 esté libre. No se guarda la contraseña. La ventana de escritorio envía automáticamente los contactos nuevos que coinciden con la reserva.
+| Status | What to do |
+| --- | --- |
+| **Pendiente** (Pending) | Wait for the automatic retry or select **Reintentar** (Retry) to prioritize this contact. |
+| **Enviado** (Sent) | QuendAward confirmed the contact. No further action is needed. |
+| **Revisar** (Review) | Compare the N1MM record with the online logbook. Where available, **Reintentar** resubmits the original contact against its original reservation. |
+| **Resuelto** (Resolved) | You confirmed the issue was handled. **Marcar resuelto** (Mark resolved) only changes the local status. |
 
-## N1MM Logger+ en el mismo ordenador
+QuendaSync keeps the last 50 events in memory to recognize repeated messages and changes. Edits and deletions in N1MM require manual review. Check the online log before correcting or importing a contact.
 
-1. Ejecuta `python desktop.py`. El monitor local funciona incluso sin iniciar sesión.
-2. En N1MM+ abre Config → Config Ports… → Broadcast Data. Activa Contact Info (Contacts) con destino `127.0.0.1:12060`. Si ya tienes otros destinos, conserva los existentes y separa las direcciones con espacios.
-3. Al guardar un QSO aparecerán hora, corresponsal, indicativo de estación, banda, modo y frecuencia TX si está disponible. Si el puerto está ocupado, usa otro en ambos programas y pulsa Escuchar.
+### If the connection drops
 
-El receptor conserva hasta 50 eventos en memoria para identificar repeticiones, ediciones y borrados por ID. Detener la escucha conserva la cola y no detiene los envíos pendientes. UDP puede perder mensajes. Mantén el log de N1MM como copia original.
+QuendaSync uses the last known reservations during an outage. Unconfirmed uploads are retried after 15 seconds or when the same operator signs in again. The server checks the operator, original reservation, callsign, UTC time, band, mode and frequency when supplied. A contact cannot move to a later reservation automatically.
 
-## Sincronización
+**Exportar pendientes** (Export pending) saves an ADIF snapshot. Both exporting and stopping the UDP listener leave queued uploads running. Check which contacts have since been confirmed before importing the backup.
 
-Antes de operar, inicia sesión y espera a que se muestre la reserva. Configura mycall en N1MM con el indicativo especial. Sin sesión solo hay vista local. Durante una caída de red se usa la última reserva consultada. El servidor comprueba de nuevo el operador, la reserva original, la hora UTC, la banda, el modo y la frecuencia si se proporciona. No reasigna contactos a reservas posteriores.
+## 🔧 Troubleshooting
 
-La cola SQLite en ~/.quendasync/contacts.sqlite3 conserva los datos de contactos en claro, incluidos los enviados, sin credenciales. Protege tu cuenta del sistema. Los envíos sin confirmación se reintentan tras 15 segundos o al volver a iniciar sesión con la misma cuenta. Las reservas caducadas, los conflictos, las ediciones y los borrados requieren comprobación manual en Revisar contactos. No se modifica ni borra automáticamente un QSO ya registrado. Contrasta los datos con el libro y corrige o importa manualmente lo que falte.
+| Symptom | Check |
+| --- | --- |
+| Browser sign-in does not finish | Make sure local port `48921` is available and the OS credential store is unlocked. |
+| The client requests new permissions | Sign out and sign back in to grant `qso_write` after a server upgrade. |
+| No contacts arrive | Check the N1MM broadcast destination, contact message setting and local UDP port. |
+| A contact needs review | Compare the special callsign, band, mode and UTC time with the original reservation. |
 
-[Documentación UDP de N1MM+](https://n1mmwp.hamdocs.com/appendices/external-udp-broadcasts/).
+## 📁 Documentation
 
-## Licencia
+See the [setup and development guide](https://github.com/dgarcoe/QuendaSync/blob/main/docs/setup.md) for server configuration, command-line usage, local storage, tests and Windows builds.
+
+## 📄 License
 
 Copyright © 2026 Daniel García Coego.
 
-QuendaSync se distribuye bajo la [Licencia Pública General de GNU, versión 3](LICENSE) o, a tu elección, cualquier versión posterior. Se ofrece sin garantía alguna.
+QuendaSync is free software distributed under the [GNU General Public License v3.0 or later](LICENSE), without warranty.
 
 SPDX-License-Identifier: GPL-3.0-or-later
+
+## 👨‍💻 Author
+
+**Daniel García Coego (EA1RFI)**
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome. Run `python -m unittest discover -v` before submitting changes. Use a test callsign and a staging server when testing uploads.
