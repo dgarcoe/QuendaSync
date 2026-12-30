@@ -1,0 +1,35 @@
+# QuendaSync
+
+Primer cliente de consola para iniciar sesión con QuendAward Plus. Solo consulta el nombre del operador.
+
+## Preparación del servidor
+
+En la rama feature/quendasync-v1 de QuendAward_Plus, instalar requirements.txt y ejecutar python manage.py migrate. Registrar una vez desde python manage.py shell:
+
+```python
+from oauth2_provider.models import Application
+Application.objects.get_or_create(
+    client_id="quendasync",
+    defaults=dict(name="QuendaSync", client_type="public",
+                  authorization_grant_type="authorization-code",
+                  redirect_uris="http://127.0.0.1:48921/callback",
+                  skip_authorization=False),
+)
+```
+
+El servidor debe reconocer HTTPS detrás del proxy. Probar primero en un entorno de pruebas cambiando BASE en quendasync.py a su URL HTTPS con sufijo /sync/. La configuración incluida apunta a ea1rfi.es/quendaward.
+
+## Uso en el escritorio
+
+Con Python 3.12 y un almacén seguro del sistema disponible para keyring:
+
+```sh
+python -m pip install -r requirements.txt
+python quendasync.py
+```
+
+Autoriza en el navegador y vuelve a la consola. La siguiente ejecución renueva la sesión automáticamente. Si el navegador ya tiene abierta otra cuenta, comprueba el operador antes de autorizar.
+
+Ejecuta `python quendasync.py logout` para revocar la sesión del cliente. La sesión web sigue abierta. También puedes revocar el acceso desde /quendaward/sync/sessions/ en el servidor.
+
+La captura del código requiere que el puerto local 48921 esté libre. No se guarda la contraseña. El cliente no registra contactos en esta versión.
