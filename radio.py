@@ -109,3 +109,14 @@ def digital(packet, contact):
         return contact(key, "contactinfo", utc, station, call, band, mode, hz, sent, received)
     except (ValueError, OverflowError, struct.error):
         return None
+
+
+def station_updates(profile, radio, share):
+    """Match one fresh TX reading to at most one reservation."""
+    slots = profile["reservations"]
+    candidates = []
+    if share and radio and monotonic() - radio.seen <= 30:
+        candidates = [s for s in slots if s["band"] == band_for(radio.hz)
+                      and s["mode"] == radio.mode]
+    return tuple((s["reservation"], s["mode"], radio.hz if candidates == [s] else 0)
+                 for s in slots)
