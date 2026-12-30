@@ -10,6 +10,7 @@ from pathlib import Path
 
 import quendasync as auth
 from n1mm import Receiver
+from radio import station_updates
 
 
 def run_action(action, cancel, results):
@@ -49,6 +50,58 @@ SHORT = dict(none="Sin reserva activa", station="Indicativo distinto", band="Ban
              invalid="Datos no válidos", contactdelete="Borrado en N1MM", contactreplace="Editado en N1MM")
 
 
+def send_presence(updates, token, results):
+    ok = False
+    try:
+        for slot, mode, hz in updates:
+            response = auth.requests.post(
+                auth.BASE + "presence/", data={"reservation": slot, "mode": mode, "hz": hz},
+                headers={"Authorization": "Bearer " + token}, timeout=5, allow_redirects=False,
+            )
+            if response.status_code != 200 or response.json().get("reservation") != slot:
+                return
+        ok = True
+    except (auth.requests.RequestException, ValueError, AttributeError):
+        pass
+    finally:
+        results.put(ok)
+
+
+class Presence:
+    def __init__(self):
+        self.results = Queue()
+        self.busy = False
+        self.last = None
+        self.sent_at = 0
+        self.status = ""
+
+    def update(self, session, radio, share):
+        now = time.monotonic()
+        if not self.results.empty():
+            self.busy = False
+            if self.results.get_nowait():
+                self.status = ("Frecuencia compartida" if self.last and any(x[2] for x in self.last)
+                               else "Presencia confirmada")
+            else:
+                self.status = "Presencia sin confirmar"
+        if not session or now >= session[2]:
+            self.last = None
+            self.status = ""
+            return "Sin conexión activa"
+        updates = station_updates(session[0], radio, share)
+        if not updates:
+            self.last = None
+            self.status = ""
+            return "Sin reserva activa"
+        delay = 20 if self.last == updates else 3
+        if not self.busy and (self.last is None or now - self.sent_at >= delay):
+            if self.last != updates:
+                self.status = "Actualizando…"
+            self.last, self.sent_at, self.busy = updates, now, True
+            Thread(target=send_presence, args=(updates, session[1], self.results), daemon=True).start()
+        return self.status
+
+
 class Monitor:
     def __init__(self, panel):
         self.receiver = self.timer = None
@@ -74,6 +127,14 @@ class Monitor:
         ttk.Label(bar, text="UDP local").pack(side="right")
         self.radio = ttk.Label(panel, wraplength=760, style="Strong.TLabel")
         self.radio.pack(anchor="w")
+        self.presence = Presence()
+        self.share = tk.BooleanVar(value=False)
+        presence_bar = ttk.Frame(panel)
+        presence_bar.pack(fill="x", pady=4)
+        ttk.Checkbutton(presence_bar, text="Compartir frecuencia TX de N1MM en QuendAward",
+                        variable=self.share).pack(side="left")
+        self.connection = ttk.Label(presence_bar)
+        self.connection.pack(side="right")
         ttk.Separator(panel).pack(fill="x", pady=6)
         tools = ttk.Frame(panel)
         tools.pack(fill="x", pady=8)
@@ -231,6 +292,9 @@ class Monitor:
         session = auth.current
         if session:
             self.profile = session[0]
+        reading = self.receiver.radio if self.receiver else None
+        status = self.presence.update(session, reading, self.share.get())
+        self.connection.configure(text=status)
         if self.receiver and self.receiver.radio:
             text, color = self.receiver.radio.banner(self.profile if session else None)
             self.radio.configure(text=text, foreground=color)
@@ -391,6 +455,7 @@ class Desktop:
             self.operator = None if self.action == "logout" else result
         if not self.operator or self.operator == "Autorización pendiente":
             self.monitor.profile = None
+            self.monitor.share.set(False)
         connected = bool(self.operator)
         title, _, slots = (self.operator or "Sin sesión").partition("\n")
         self.status.configure(text=title)
