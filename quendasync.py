@@ -39,7 +39,7 @@ class Callback(BaseHTTPRequestHandler):
         self.wfile.write(b"Puedes cerrar esta ventana y volver a QuendaSync.")
 
 
-def login():
+def login(cancel=None):
     session = OAuth2Session(CLIENT, redirect_uri=CALLBACK, scope=["profile"], pkce="S256")
     url, state = session.authorization_url(BASE + "authorize/", state=secrets.token_urlsafe(32))
     with HTTPServer(("127.0.0.1", 48921), Callback) as server:
@@ -48,6 +48,8 @@ def login():
             raise RuntimeError("No se pudo abrir el navegador.")
         deadline = time.monotonic() + 180
         while server.result is None and time.monotonic() < deadline:
+            if cancel is not None and cancel.is_set():
+                return None
             server.handle_request()
         if not server.result or len(server.result.get("code", [])) != 1:
             raise RuntimeError("Autorización cancelada o caducada.")
@@ -58,7 +60,7 @@ def login():
                                timeout=15)
 
 
-def connect(logout=False):
+def connect(logout=False, *, silent=False, cancel=None):
     refresh = keyring.get_password(BASE, CLIENT)
     if logout:
         if refresh:
@@ -75,12 +77,16 @@ def connect(logout=False):
         ), timeout=15, allow_redirects=False)
         if response.status_code == 400 and response.json().get("error") == "invalid_grant":
             keyring.delete_password(BASE, CLIENT)
-            return connect()
+            return None if silent else connect(cancel=cancel)
         if response.status_code != 200:
             raise RuntimeError("No se pudo renovar la sesión.")
         token = response.json()
     else:
-        token = login()
+        if silent:
+            return None
+        token = login(cancel)
+        if token is None:
+            return None
     keyring.set_password(BASE, CLIENT, token["refresh_token"])
     response = requests.get(BASE + "me/", headers={
         "Authorization": "Bearer " + token["access_token"]
