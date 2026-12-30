@@ -75,12 +75,23 @@ QuendaSync uses the last known reservations during an outage. Unconfirmed upload
 
 **Exportar pendientes** (Export pending) saves an ADIF snapshot. Both exporting and stopping the UDP listener leave queued uploads running. Check which contacts have since been confirmed before importing the backup.
 
+## Reconcile a log or recover ADIF contacts
+
+Update the server first, then sign out and sign in to grant the new `qso_manage` permission. Open **Conciliar · ADIF** and select or type the special callsign, even after releasing a reservation.
+
+1. Choose **Comparar cola** to compare local records with your own online QSOs, or **Comparar con ADIF** to include a local ADIF export. The file stays on the computer. The initial comparison does not change the logbook.
+2. Select missing contacts individually or choose **Seleccionar faltantes**. Review the station, UTC, band and mode before confirming **Recuperar seleccionados**. The client queues them for upload. A unique historical reservation must cover the contact. The server checks ownership, time, permissions, activity and log lock again. Finished events require an open review window.
+3. For an N1MM correction, compare the local and server values. Choose **Aplicar edición** to update callsign, time, reports and frequency within the original reservation, or **Conservar servidor** to update the QuendaSync copy only. N1MM's own log is never rewritten. If either copy changed, compare again.
+4. Only a linked N1MM delete event offers **Borrar del libro**. Confirm each deletion separately. A missing local record never implies deletion. The server remembers deleted event IDs so delayed retries cannot recreate them.
+
+ADIF files may be up to 20 MiB. Include STATION_CALLSIGN, CALL, QSO_DATE, TIME_ON in UTC, BAND or FREQ in MHz, and MODE or SUBMODE. Use second precision whenever possible. Records with missing or different station callsigns are skipped. The preview groups exact matches separately from differences and server-only records. Recovery imports core QSO data and reports, not the entire ADIF metadata set. Check the original file for skipped records.
+
 ## 🔧 Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
 | Browser sign-in does not finish | Make sure local port `48921` is available and the OS credential store is unlocked. |
-| The client requests new permissions | Sign out and sign back in to grant `qso_write` after a server upgrade. |
+| The client requests new permissions | Sign out and sign back in to grant `qso_write` and `qso_manage` after a server upgrade. |
 | No contacts arrive | Check the N1MM broadcast destination, contact message setting and local UDP port. |
 | A contact needs review | Compare the special callsign, band, mode and UTC time with the original reservation. |
 
