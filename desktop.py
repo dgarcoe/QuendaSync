@@ -5,7 +5,8 @@ import time
 import sqlite3
 import tkinter as tk
 from outbox import Outbox, deliver
-from tkinter import ttk
+from tkinter import ttk, messagebox, filedialog
+from pathlib import Path
 
 import quendasync as auth
 from n1mm import Receiver
@@ -31,29 +32,165 @@ def run_action(action, cancel, results):
         results.put((result, None))
 
 
+LABELS = dict(sent="Enviado", pending="Pendiente", review="Revisar", resolved="Resuelto")
+REASONS = dict(reservation="La reserva no coincide. Comprueba el indicativo, la banda y el modo.",
+               stale="Reserva cerrada o fecha fuera de la reserva. Revisa el libro.",
+               frequency="La frecuencia no corresponde a la banda. Comprueba N1MM.",
+               duplicate="Posible duplicado. Comprueba el libro antes de marcarlo como resuelto.",
+               conflict="El contacto original tiene datos distintos. Revisa ambas versiones.",
+               invalid="Datos no válidos. Comprueba el indicativo y los reportes.",
+               contactdelete="Borrado en N1MM. Comprueba el libro manualmente.",
+               contactreplace="Editado en N1MM. Comprueba el libro manualmente.")
+
+
 class Monitor:
     def __init__(self, panel):
         self.receiver = self.timer = None
-        bar = ttk.Frame(panel)
-        bar.pack(fill="x", pady=(16, 6))
-        ttk.Label(bar, text="N1MM+  ·  UDP local").pack(side="left")
-        self.port = ttk.Entry(bar, width=7)
-        self.port.insert(0, "12060")
-        self.port.pack(side="left", padx=8)
-        self.toggle = ttk.Button(bar, text="Escuchar", command=self.start)
-        self.toggle.pack(side="right")
-        self.output = ttk.Label(panel, width=48, wraplength=350, justify="left")
-        self.output.pack(anchor="w")
         self.box = Outbox()
         self.profile = None
         self.results = Queue()
         self.sending = False
         self.retry = 0
-        self.counts = ttk.Label(panel)
-        self.counts.pack(anchor="w", pady=8)
-        ttk.Button(panel, text="Revisar contactos", command=self.review).pack(anchor="w")
+        self.offset = 0
+        self.cache = None
+        self.items = {}
+        self.priority = None
+        bar = ttk.Frame(panel)
+        bar.pack(fill="x", pady=(14, 8))
+        ttk.Label(bar, text="N1MM+", style="Strong.TLabel").pack(side="left")
+        self.output = ttk.Label(bar, foreground="#126659")
+        self.output.pack(side="left", padx=12)
+        self.toggle = ttk.Button(bar, text="Escuchar", command=self.start)
+        self.toggle.pack(side="right")
+        self.port = ttk.Entry(bar, width=7, justify="center")
+        self.port.insert(0, self.box.udp_port())
+        self.port.pack(side="right", padx=8)
+        ttk.Label(bar, text="UDP local").pack(side="right")
+        ttk.Separator(panel).pack(fill="x", pady=6)
+        tools = ttk.Frame(panel)
+        tools.pack(fill="x", pady=8)
+        self.counts = ttk.Label(tools, style="Strong.TLabel")
+        self.counts.pack(side="left")
+        self.group = ttk.Combobox(tools, state="readonly", width=13,
+                                  values=("Todos", "Pendientes", "Revisar", "Enviados", "Resueltos"))
+        self.group.current(0)
+        self.group.pack(side="right")
+        self.group.bind("<<ComboboxSelected>>", lambda e: self.page(0))
+        grid = ttk.Frame(panel)
+        grid.pack(fill="both", expand=True)
+        cols = ("UTC", "Estación", "Corresponsal", "Banda", "Modo", "kHz", "Estado")
+        self.table = ttk.Treeview(grid, columns=cols, show="headings", selectmode="browse", height=8)
+        for col, width in zip(cols, (130, 94, 115, 64, 65, 88, 125)):
+            self.table.heading(col, text=col)
+            self.table.column(col, width=width, minwidth=42, anchor="center")
+        scroll = ttk.Scrollbar(grid, command=self.table.yview)
+        scroll.pack(side="right", fill="y")
+        self.table.configure(yscrollcommand=scroll.set)
+        self.table.pack(fill="both", expand=True)
+        self.table.bind("<<TreeviewSelect>>", lambda e: self.selection())
+        for tag, color in (("pending", "#855100"), ("sent", "#126659"), ("review", "#ad342c"),
+                           ("resolved", "#53667a")):
+            self.table.tag_configure(tag, foreground=color)
+        self.hint = ttk.Label(panel, wraplength=705)
+        self.hint.pack(anchor="w", pady=10)
+        actions = ttk.Frame(panel)
+        actions.pack(fill="x")
+        self.retry_btn = ttk.Button(actions, text="Reintentar", command=lambda: self.change("pending"))
+        self.resolve_btn = ttk.Button(actions, text="Marcar resuelto", command=lambda: self.change("resolved"))
+        self.export_btn = ttk.Button(actions, text="Exportar pendientes · ADIF", command=self.export)
+        for b in (self.retry_btn, self.resolve_btn, self.export_btn):
+            b.pack(side="left", padx=(0, 6))
+        self.forward = ttk.Button(actions, text="Siguiente", command=lambda: self.page(1))
+        self.back = ttk.Button(actions, text="Anterior", command=lambda: self.page(-1))
+        for b in (self.forward, self.back):
+            b.pack(side="right", padx=2)
         self.pump()
         self.start()
+
+    def page(self, step):
+        self.offset = max(0, self.offset + step * 100) if step else 0
+        self.render()
+
+    def render(self):
+        owner = self.profile["operator_id"] if self.profile else None
+        stamp = (owner, self.box.db.total_changes, self.group.get(), self.offset)
+        if stamp == self.cache:
+            return
+        if not self.cache or owner != self.cache[0]:
+            self.offset = 0
+            self.priority = None
+        self.cache = stamp
+        rows = self.box.rows(owner, self.group.get(), 101, self.offset) if owner else []
+        if not rows and self.offset:
+            self.page(-1)
+            return
+        selected = self.table.selection()
+        pos = self.table.yview()[0]
+        self.table.delete(*self.table.get_children())
+        self.items.clear()
+        for state, body in rows[:100]:
+            key = body["event_id"]
+            self.items[key] = (state, body)
+            tag = state if state in ("sent", "pending", "resolved") else "review"
+            freq = f"{float(body['frequency']) * 1000:.2f}" if body["frequency"] else "—"
+            values = (body["utc"][5:].replace("T", " "), body["station"], body["call"],
+                      body["band"], body["mode"], freq, LABELS[tag])
+            self.table.insert("", "end", iid=key, values=values, tags=(tag,))
+        if selected and selected[0] in self.items:
+            self.table.selection_set(selected[0])
+            self.table.yview_moveto(pos)
+        self.back.configure(state="normal" if self.offset else "disabled")
+        self.forward.configure(state="normal" if len(rows) > 100 else "disabled")
+        self.export_btn.configure(state="normal" if owner and self.box.next(owner) else "disabled")
+        self.selection()
+
+    def selected(self):
+        keys = self.table.selection()
+        return self.items.get(keys[0]) if keys else None
+
+    def selection(self):
+        state, body = self.selected() or ("", {})
+        retry = state == "pending" or (state in ("reservation", "stale", "frequency", "invalid")
+                                        and body.get("reservation"))
+        self.retry_btn.configure(state="normal" if retry else "disabled")
+        self.resolve_btn.configure(state="normal" if state in REASONS else "disabled")
+        self.hint.configure(text=REASONS.get(state, LABELS.get(state,
+            "Selecciona un contacto para ver el detalle." if self.items else "Sin contactos en esta vista.")))
+
+    def change(self, action):
+        item = self.selected()
+        if not self.profile or not item:
+            return
+        state, body = item
+        owner = self.profile["operator_id"]
+        if action == "resolved" and not messagebox.askyesno(
+                "Resolver contacto", f"¿Has comprobado {body['call']} en el libro? "
+                "Solo se marcará como resuelto en este equipo."):
+            return
+        if not self.profile or owner != self.profile["operator_id"]:
+            return
+        if state != "pending" and not self.box.change(owner, body, state, action):
+            self.hint.configure(text="El contacto ha cambiado. Vuelve a seleccionarlo.")
+            return
+        if action == "pending":
+            self.priority = body["event_id"]
+            self.retry = 0
+        self.render()
+
+    def export(self):
+        if not self.profile:
+            return
+        data = self.box.export(self.profile["operator_id"])
+        if not data:
+            return
+        path = filedialog.asksaveasfilename(defaultextension=".adi", initialfile="QuendaSync.adi",
+                                            filetypes=[("ADIF", "*.adi")])
+        if path:
+            try:
+                Path(path).write_text(data, encoding="utf-8")
+                messagebox.showinfo("ADIF", "Copia guardada. La cola sigue activa.")
+            except OSError:
+                messagebox.showerror("ADIF", "No se pudo guardar el archivo.")
 
     def capture(self, row):
         if self.profile:
@@ -81,6 +218,7 @@ class Monitor:
         session = auth.current
         if session:
             self.profile = session[0]
+        self.render()
         if not self.profile:
             self.counts.configure(text="Solo recepción local · Inicia sesión para enviar")
             return
@@ -90,27 +228,11 @@ class Monitor:
                               ("\nEsperando reconexión" if waiting else ""))
         if self.sending or waiting or time.monotonic() >= session[2]:
             return
-        body = self.box.next(owner)
+        body = self.box.next(owner, self.priority)
+        self.priority = None
         if body:
             self.sending = True
             Thread(target=self.send, args=(body, session[1]), daemon=True).start()
-
-    def review(self):
-        if not self.profile:
-            return
-        window = tk.Toplevel(self.output)
-        window.title("Contactos para revisar en N1MM y QuendAward")
-        reasons = dict(reservation="Reserva no coincidente", stale="Fuera de reserva",
-                       frequency="Frecuencia incorrecta", duplicate="Posible duplicado",
-                       conflict="Datos distintos", invalid="Datos no válidos",
-                       contactdelete="Borrado en N1MM", contactreplace="Editado en N1MM")
-        view = tk.Text(window, width=76, height=16, padx=12, pady=12)
-        view.pack(fill="both", expand=True)
-        view.insert("end", "Revisión manual · Estos cambios no se envían automáticamente.\n\n")
-        for reason, row in self.box.review(self.profile["operator_id"]):
-            view.insert("end", "{utc} UTC   {station}   {call}   {band} {mode}\n".format(**row))
-            view.insert("end", reasons.get(reason, reason) + "\n\n")
-        view.configure(state="disabled")
 
     def start(self):
         try:
@@ -124,6 +246,12 @@ class Monitor:
         except OSError:
             self.output.configure(text="Puerto no disponible. Elige otro en ambos programas.")
             return
+        try:
+            self.box.save_port(port)
+        except sqlite3.Error:
+            self.stop()
+            self.output.configure(text="No se pudo guardar el puerto.")
+            return
         self.port.configure(state="disabled")
         self.toggle.configure(text="Detener", command=self.stop)
         self.output.configure(text="Esperando contactos de N1MM")
@@ -133,9 +261,8 @@ class Monitor:
         self.timer = None
         try:
             if self.receiver.read(self.capture):
-                rows = list(self.receiver.recent.values())[:3]
-                self.output.configure(text="Últimos contactos de N1MM\n\n" +
-                                      "\n\n".join(row.summary() for row in rows))
+                last = next(iter(self.receiver.recent.values()))
+                self.output.configure(text=f"Recibido · {last.call} · {last.time:%H:%M:%S} UTC")
         except sqlite3.Error:
             self.stop()
             self.output.configure(text="Error de almacenamiento. Revisa el log de N1MM.")
@@ -166,19 +293,29 @@ class Desktop:
         self.operator = None
         self.busy = False
         root.title("QuendaSync")
-        root.resizable(False, False)
-        panel = ttk.Frame(root, padding=26)
+        root.minsize(800, 540)
+        style = ttk.Style(root)
+        style.theme_use("clam")
+        style.configure(".", background="#f4f7fa", foreground="#172d43", font=("Segoe UI", 10))
+        style.configure("Strong.TLabel", font=("Segoe UI", 11, "bold"))
+        style.configure("Treeview", background="white", fieldbackground="white", rowheight=30)
+        style.configure("Treeview.Heading", background="#e3ebf2", padding=6)
+        style.map("Treeview", background=[("selected", "#164968")], foreground=[("selected", "white")])
+        style.configure("TButton", padding=(9, 6), borderwidth=0, background="#e3ebf2")
+        style.map("TButton", background=[("active", "#c7dae7")])
+        header = tk.Frame(root, bg="#132e45", padx=20, pady=12)
+        header.pack(fill="x")
+        tk.Label(header, text="QuendaSync", bg="#132e45", fg="white",
+                 font=("Segoe UI", 16, "bold")).pack(side="left")
+        self.button = ttk.Button(header)
+        self.button.pack(side="right")
+        self.status = tk.Label(header, bg="#132e45", fg="#9fe7d7", font=("Segoe UI", 10, "bold"))
+        self.status.pack(side="right", padx=16)
+        panel = ttk.Frame(root, padding=18)
         panel.pack(fill="both", expand=True)
-        ttk.Label(panel, text="QuendaSync", font=("TkDefaultFont", 20, "bold"),
-                  foreground="#126659").pack(anchor="w")
-        self.status = ttk.Label(panel, font=("TkDefaultFont", 13, "bold"))
-        self.status.pack(anchor="w", pady=(22, 6))
-        self.detail = ttk.Label(panel, width=48, wraplength=330, justify="left")
-        self.detail.pack(anchor="w", pady=(0, 20))
-        self.button = ttk.Button(panel)
-        self.button.pack(fill="x", ipady=5)
+        self.detail = ttk.Label(panel, style="Strong.TLabel", wraplength=735, justify="left")
+        self.detail.pack(anchor="w")
         self.monitor = Monitor(panel)
-        root.bind("<Return>", lambda event: self.button.invoke())
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.start("restore")
 
@@ -247,10 +384,22 @@ class Desktop:
         action = "logout" if connected else "login"
         self.button.configure(text="Cerrar sesión" if self.operator else "Iniciar sesión",
                               state="normal", command=lambda: self.start(action))
-        self.button.focus_set()
+        if self.action != "poll":
+            self.button.focus_set()
 
 
 if __name__ == "__main__":
+    import sys
     window = tk.Tk()
-    Desktop(window)
-    window.mainloop()
+    if "--smoke-test" in sys.argv:
+        from unittest.mock import patch
+        window.withdraw()
+        with patch.object(Desktop, "start"), patch.object(Monitor, "start"), \
+                patch(__name__ + ".Outbox", return_value=Outbox(":memory:")):
+            app = Desktop(window)
+            window.update()
+            app.monitor.box.db.close()
+            window.destroy()
+    else:
+        Desktop(window)
+        window.mainloop()
