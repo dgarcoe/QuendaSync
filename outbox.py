@@ -35,7 +35,7 @@ class Outbox:
         slots = [slot for slot in profile["reservations"]
                  if (slot["callsign"].upper(), slot["band"], slot["mode"])
                  == (row.station, row.band, row.mode)]
-        body = dict(event_id=key, station=row.station, call=row.call,
+        body = dict(event_id=key, origin=row.origin, station=row.station, call=row.call,
                     band=row.band, mode=row.mode, utc=row.time.isoformat(),
                     rst_sent=row.sent, rst_rcvd=row.received,
                     frequency=str(Decimal(row.tx_hz) / 1000000) if row.tx_hz else "",
@@ -106,7 +106,7 @@ class Outbox:
         if original in ("sent", "resolved", "pending"):
             return False
         if action == "pending":
-            if original not in ("reservation", "stale", "frequency", "invalid") or not body["reservation"]:
+            if original not in ("disabled", "reservation", "stale", "frequency", "invalid") or not body["reservation"]:
                 return False
         elif action != "resolved":
             return False
@@ -143,7 +143,7 @@ def deliver(url, token, body):
                 return "sent"
         if response.status_code in (400, 409):
             code = response.json().get("error")
-            if code in ("duplicate", "stale", "conflict", "frequency", "invalid", "reservation"):
+            if code in ("duplicate", "stale", "conflict", "frequency", "invalid", "reservation", "disabled"):
                 return code
     except (requests.RequestException, ValueError, AttributeError):
         pass
