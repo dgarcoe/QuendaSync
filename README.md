@@ -46,6 +46,16 @@ The listening indicator confirms that the local port is open. The last callsign 
 
 Keep the N1MM log as your original record. UDP messages can be lost. See the [N1MM Logger+ UDP reference](https://n1mmwp.hamdocs.com/appendices/external-udp-broadcasts/).
 
+## RadioInfo and digital contacts
+
+All three programs can send to the same loopback address and port. The default destination is `127.0.0.1:12060`. Leave QuendaSync listening while operating.
+
+- **N1MM Logger+** — Enable Radio Info alongside Contact Info in Broadcast Data. Point both at QuendaSync. The new status line uses the active radio's transmit frequency, including split operation. After 30 seconds without an update the last reading is marked stale. A matching band and mode do not confirm the station callsign.
+- **WSJT-X and JTDX** — Set the UDP server to `127.0.0.1` and port to `12060` in the reporting settings. Set My Call to the reserved special callsign. Reserve FT8 or FT4 in QuendAward and accept the Log QSO dialog. Changing the UDP destination can disconnect an existing logger. If another program forwards the same contacts, use only one source.
+- **Protocol support** — QuendaSync accepts QSO Logged messages (type 5, schema 2 or 3) with the station callsign, UTC or offset timestamp and FT8 or FT4 mode. It uses the QSO start time. Decodes and Logged ADIF messages are ignored. Older clients without the station field are unsupported.
+
+The **Motivo** column shows why a contact needs attention. Select a new mismatched contact to compare its station, band and mode against the reservation snapshot. Older records may only have a generic reason. RadioInfo never changes a reservation or creates a QSO.
+
 ## 📖 Managing contacts
 
 The table shows up to 100 contacts per page for the signed-in operator. Select a row to see its status or the reason it needs attention.
