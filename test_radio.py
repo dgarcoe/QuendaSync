@@ -37,6 +37,7 @@ class RadioTests(unittest.TestCase):
     def test_logged_formats(self):
         for args in (("WSJT-X", "FT8", 3), ("JTDX", "FT4", 2)):
             row = parse(logged(*args))
+            self.assertEqual(row.origin, args[0])
             self.assertEqual(row.time, datetime(2024, 10, 4, 0, 0, 12))
             self.assertEqual((row.call, row.station, row.band, row.mode),
                              ("EA1RFI", "EG40RKV", "10m", args[1]))
