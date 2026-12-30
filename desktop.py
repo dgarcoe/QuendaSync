@@ -10,6 +10,7 @@ from pathlib import Path
 
 import quendasync as auth
 from n1mm import Receiver
+from reconcile_ui import Review
 from radio import station_updates
 
 
@@ -34,7 +35,7 @@ def run_action(action, cancel, results):
 
 
 LABELS = dict(sent="Enviado", pending="Pendiente", review="Revisar", resolved="Resuelto")
-REASONS = dict(disabled="El gestor ha desactivado QuendaSync en este indicativo.", reservation="La reserva no coincide. Comprueba el indicativo, la banda y el modo.",
+REASONS = dict(deleted="El QSO ya se borró en QuendAward.", disabled="El gestor ha desactivado QuendaSync en este indicativo.", reservation="La reserva no coincide. Comprueba el indicativo, la banda y el modo.",
                stale="Reserva cerrada o fecha fuera de la reserva. Revisa el libro.",
                frequency="La frecuencia no corresponde a la banda. Comprueba el log.",
                duplicate="Posible duplicado. Comprueba el libro antes de marcarlo como resuelto.",
@@ -44,7 +45,7 @@ REASONS = dict(disabled="El gestor ha desactivado QuendaSync en este indicativo.
                contactreplace="Editado en N1MM. Comprueba el libro manualmente.")
 
 
-SHORT = dict(disabled="Sync desactivada", none="Sin reserva activa", station="Indicativo distinto", band="Banda distinta",
+SHORT = dict(deleted="Ya borrado", disabled="Sync desactivada", none="Sin reserva activa", station="Indicativo distinto", band="Banda distinta",
              mode="Modo distinto", reservation="Reserva distinta", stale="Fuera de reserva",
              frequency="Frecuencia", duplicate="Posible duplicado", conflict="Conflicto",
              invalid="Datos no válidos", contactdelete="Borrado en N1MM", contactreplace="Editado en N1MM")
@@ -144,6 +145,8 @@ class Monitor:
                                   values=("Todos", "Pendientes", "Revisar", "Enviados", "Resueltos"))
         self.group.current(0)
         self.group.pack(side="right")
+        self.review_btn = ttk.Button(tools, text="Conciliar · ADIF", command=lambda: Review(self))
+        self.review_btn.pack(side="right", padx=8)
         self.group.bind("<<ComboboxSelected>>", lambda e: self.page(0))
         grid = ttk.Frame(panel)
         grid.pack(fill="both", expand=True)
@@ -211,6 +214,7 @@ class Monitor:
             self.table.yview_moveto(pos)
         self.back.configure(state="normal" if self.offset else "disabled")
         self.forward.configure(state="normal" if len(rows) > 100 else "disabled")
+        self.review_btn.configure(state="normal" if owner else "disabled")
         self.export_btn.configure(state="normal" if owner and self.box.next(owner) else "disabled")
         self.selection()
 
