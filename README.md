@@ -34,4 +34,14 @@ La ventana requiere Tkinter (en Debian y Ubuntu, python3-tk). Para seguir usando
 
 Ejecuta `python quendasync.py logout` para revocar la sesión del cliente. La sesión web sigue abierta. También puedes revocar el acceso desde /quendaward/sync/sessions/ en el servidor.
 
-La captura del código requiere que el puerto local 48921 esté libre. No se guarda la contraseña. El cliente no registra contactos en esta versión.
+La captura del código requiere que el puerto local 48921 esté libre. No se guarda la contraseña. El cliente no envía contactos al servidor en esta versión.
+
+## N1MM Logger+ en el mismo ordenador
+
+1. Ejecuta `python desktop.py`. El monitor local funciona incluso sin iniciar sesión.
+2. En N1MM+ abre Config → Config Ports… → Broadcast Data. Activa Contact Info (Contacts) con destino `127.0.0.1:12060`. Si ya tienes otros destinos, conserva los existentes y separa las direcciones con espacios.
+3. Al guardar un QSO aparecerán hora, corresponsal, indicativo de estación, banda, modo y frecuencia TX si está disponible. Si el puerto está ocupado, usa otro en ambos programas y pulsa Escuchar.
+
+El monitor muestra los tres registros más recientes y conserva hasta 50 en memoria para identificar repeticiones, ediciones y borrados por ID. Detener o cerrar descarta el historial. No comprueba la reserva ni modifica el libro de QuendAward. UDP puede perder mensajes.
+
+[Documentación UDP de N1MM+](https://n1mmwp.hamdocs.com/appendices/external-udp-broadcasts/).
