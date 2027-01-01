@@ -1,3 +1,5 @@
+<p align="center"><img src="QuendaSync.svg" width="104" alt=""></p>
+
 <h1 align="center">QuendaSync</h1>
 
 <p align="center"><strong>Live QSO logging from N1MM Logger+ to QuendAward Plus</strong></p>
