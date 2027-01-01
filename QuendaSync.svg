@@ -1,21 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
   <title>QuendaSync</title>
-  <defs>
-    <linearGradient id="sky" x2="0.35" y2="1">
-      <stop stop-color="#113561"/>
-      <stop offset="1" stop-color="#06142e"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="124" height="124" rx="29" fill="url(#sky)"/>
-  <g fill="none" stroke-width="11">
-    <path d="M22 56 A41 41 0 0 1 98 41" stroke="#42baff"/>
-    <path d="M103 64 A41 41 0 0 1 26 81" stroke="#2fe4c2"/>
-  </g>
-  <path d="M82 44 108 30 106 55Z" fill="#42baff"/>
-  <path d="M42 78 16 92 18 67Z" fill="#2fe4c2"/>
-  <path d="M78 80 107 109" stroke="#2fe4c2" stroke-width="12" stroke-linecap="round"/>
-  <g fill="none" stroke="white" stroke-width="6.5" stroke-linecap="round">
-    <path d="M60 62V88"/>
-    <path transform="rotate(-20 60 62)" d="M37 62H85 M43 47V77 M60 50V74 M77 53V71"/>
+  <style>
+    .tiny { display:none }
+    @media (max-width:22px) {
+      .full { display:none }
+      .tiny { display:inline }
+    }
+  </style>
+  <g fill="none">
+    <g stroke="#007fdc">
+      <path stroke-width="12" d="M89.5 54.45 A42 42 0 1 1 59.58 7.63"/>
+      <path fill="#007fdc" stroke="none" d="M68 85 81 76 99 97H80Z"/>
+      <g stroke-linecap="round">
+        <path stroke-width="5.6" d="M46 90V49"/>
+        <g transform="rotate(-17 46 49)">
+          <path stroke-width="5" d="M19 49H69"/>
+          <path stroke-width="4" class="full" d="M24 36V62 M39 38V60 M53 40V58 M65 42V56"/>
+          <path stroke-width="6" class="tiny" d="M26 36V62 M44 39V59 M62 42V56"/>
+        </g>
+      </g>
+    </g>
+    <g stroke="#e45900">
+      <path stroke-width="12" d="M61.68 8.29 A42 42 0 0 1 88.83 38.15"/>
+      <path stroke-width="4.3" stroke-linecap="round" class="full" d="M70.8 30.08 A29 29 0 0 1 76.96 49.52"/>
+      <path fill="#e45900" stroke="none" d="M78.2 39.1 99.6 36.2 89.9 52.2Z"/>
+      <path fill="#e45900" stroke="none" class="full" d="M62.6 23.1 74.4 25.9 66.6 34.1Z"/>
+    </g>
   </g>
 </svg>
+
