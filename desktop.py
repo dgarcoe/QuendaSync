@@ -478,6 +478,10 @@ class Desktop:
 if __name__ == "__main__":
     import sys
     window = tk.Tk()
+    if sys.platform == "win32":
+        icon = Path(__file__).with_name("QuendaSync.ico")
+        if getattr(sys, "frozen", False) or icon.is_file():
+            window.iconbitmap(default=str(icon))
     if "--smoke-test" in sys.argv:
         from unittest.mock import patch
         window.withdraw()
